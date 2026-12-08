@@ -56,10 +56,11 @@ public static class AdminSecurity
         var login = path == "/api/admin/login" && HttpMethods.IsPost(context.Request.Method);
         var session = path == "/api/admin/session" && read;
         var publicBooking = path == "/api/appointments" && HttpMethods.IsPost(context.Request.Method);
+        var selfService = (path == "/api/self-service/cancel" || path == "/api/self-service/reschedule") && HttpMethods.IsPost(context.Request.Method);
         var protectedRead = path.StartsWith("/api/appointments", StringComparison.Ordinal)
             || path.StartsWith("/api/admin", StringComparison.Ordinal)
             || path.StartsWith("/api/doctor-absences", StringComparison.Ordinal);
-        var requiresAdmin = !login && !session && !publicBooking && (!read || protectedRead);
+        var requiresAdmin = !login && !session && !publicBooking && !selfService && (!read || protectedRead);
         if (requiresAdmin) context.Response.Headers.CacheControl = "no-store";
         if (requiresAdmin && context.User.Identity?.IsAuthenticated != true)
         {
@@ -68,7 +69,7 @@ public static class AdminSecurity
             await context.Response.WriteAsJsonAsync(new { message = "Accedi all'area amministrazione." });
             return;
         }
-        if (!read && !publicBooking)
+        if (!read && !publicBooking && !selfService)
         {
             try { await context.RequestServices.GetRequiredService<IAntiforgery>().ValidateRequestAsync(context); }
             catch (AntiforgeryValidationException)

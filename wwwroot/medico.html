@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Profilo del medico · Clinica Aurora</title>
+    <link rel="stylesheet" href="catalog.css?v=20261208" />
+    <script src="catalog.js?v=20261208" defer></script>
+  </head>
+  <body data-page="medico">
+    <header>
+      <a class="brand" href="index.html">✦ Clinica <span>Aurora</span></a>
+      <nav aria-label="Navigazione">
+        <a href="medici.html">Medici</a
+        ><a href="prestazioni.html">Prestazioni</a><a href="sedi.html">Sedi</a
+        ><a href="admin.html">Area amministrazione</a>
+      </nav>
+    </header>
+    <main>
+      <p class="eyebrow">CLINICA AURORA / PROGETTO DIMOSTRATIVO</p>
+      <h1>Profilo del medico</h1>
+      <p class="intro">Un personaggio dimostrativo del progetto.</p>
+      <p class="demo">
+        Sito dimostrativo. Medici, biografie, sedi e prezzi sono esempi
+        inventati, non informazioni su una clinica reale.
+      </p>
+      <form id="catalogFilters" class="filters">
+        <label
+          >Cerca<input
+            id="catalogSearch"
+            type="search"
+            placeholder="Nome, specialità o sede" /></label
+        ><button type="submit">Cerca</button>
+      </form>
+      <p id="catalogStatus" role="status">Caricamento…</p>
+      <section id="profile" class="profile" hidden></section>
+      <section id="catalog" class="grid"></section>
+      <footer>
+        Clinica Aurora · Contenuti fittizi a scopo dimostrativo ·
+        <a href="index.html">Torna alla home</a>
+      </footer>
+    </main>
+  </body>
+</html>

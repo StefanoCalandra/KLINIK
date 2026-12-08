@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <title>Agenda visite · Amministrazione Clinica Aurora</title>
-  <link rel="stylesheet" href="admin.css?v=20261127-agenda">
-  <script src="admin.js?v=20261127-agenda" defer></script>
+  <link rel="stylesheet" href="admin.css?v=20261208">
+  <script src="admin.js?v=20261208" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -52,15 +52,19 @@
       </div>
       <div class="pagination"><p id="range" role="status" aria-live="polite">—</p><label>Per pagina<select id="pageSize"><option>25</option><option>50</option><option>100</option></select></label><div><button id="previous" class="button secondary" type="button" disabled>← Precedente</button><button id="next" class="button secondary" type="button" disabled>Successiva →</button></div></div>
     </section>
+    <section class="panel workflow-panel" aria-labelledby="calendarTitle"><div class="panel-heading"><div><h2 id="calendarTitle">Calendario settimanale</h2><p>Visite, turni e assenze. Orari della clinica (Roma).</p></div></div><form id="calendarForm" class="calendar-controls"><label>Settimana dal<input id="calendarFrom" type="date" required min="2000-01-01" max="2098-12-31"></label><label>Medico<select id="calendarDoctor"><option value="">Tutti i medici</option></select></label><button class="button primary" type="submit">Carica settimana</button></form><p id="calendarMessage" class="message" role="status">Seleziona la settimana da consultare.</p><div id="calendarGrid" class="calendar-grid" tabindex="0" role="region" aria-label="Calendario settimanale, scorrimento orizzontale disponibile"></div></section>
+    <section class="panel workflow-panel"><div class="panel-heading"><div><h2>Email e promemoria · modalità di prova</h2><p>Anteprime generate dal sistema. Nessuna email viene inviata.</p></div><button id="loadNotifications" class="button secondary" type="button">Aggiorna anteprime</button></div><p id="notificationMessage" class="message" role="status"></p><div id="notificationList" class="notification-list"></div></section>
     <footer>Clinica Aurora · Agenda della segreteria</footer>
   </main>
   <dialog id="details" aria-labelledby="detailTitle">
     <div class="detail-heading"><div><p id="detailCode" class="eyebrow"></p><h2 id="detailTitle">Dettaglio visita</h2></div><button id="closeDetails" class="close" type="button" aria-label="Chiudi dettagli">×</button></div>
     <dl id="detailFields" class="detail-grid"></dl>
     <div class="detail-actions"><label>Stato della visita<select id="detailStatus"><option>In attesa</option><option>Confermata</option><option>Completata</option><option>Annullata</option><option>Assente</option></select></label><button id="saveStatus" class="button primary" type="button">Salva stato</button></div>
+    <div class="detail-tools"><button id="editBooking" class="button secondary" type="button">Modifica dati o sposta visita</button><a id="adminManagementLink" class="button secondary" target="_blank" rel="noopener noreferrer" hidden>Collegamento personale</a></div><h3>Storico · ultime 100 operazioni</h3><div id="bookingHistory" class="history-list" role="status"></div>
     <p id="detailError" class="message error" role="alert" hidden></p>
     <p class="hint">Le modifiche vengono registrate nel database. L’annullamento conserva lo storico e libera l’orario.</p>
   </dialog>
+  <dialog id="editDialog" aria-labelledby="editTitle"><div class="detail-heading"><h2 id="editTitle">Modifica prenotazione</h2><button id="closeEdit" class="close" type="button" aria-label="Chiudi modifica">×</button></div><form id="editForm" class="edit-form"><label>Nome e cognome<input id="editPatientName" maxlength="120" required></label><label>Telefono<input id="editPhone" maxlength="30" required></label><label>Email<input id="editEmail" type="email" maxlength="150"></label><label>Medico<select id="editDoctor" required></select></label><label>Prestazione<select id="editService"></select></label><label>Giorno<input id="editDate" type="date" required max="2099-12-31"></label><label>Orario<select id="editSlot" required></select></label><label>Note<textarea id="editNotes" maxlength="1000" rows="3"></textarea></label><p id="editMessage" class="message" role="status"></p><button id="saveEdit" class="button primary" type="submit">Salva modifiche</button></form></dialog>
   <dialog id="credentialsDialog" aria-labelledby="credentialsTitle">
     <div class="detail-heading"><div><p class="eyebrow">IMPOSTAZIONI ACCOUNT</p><h2 id="credentialsTitle">Modifica credenziali</h2></div><button id="closeCredentials" class="close" type="button" aria-label="Chiudi credenziali">×</button></div>
     <p class="hint">La modifica viene salvata per i prossimi accessi e disconnette le altre sessioni aperte.</p>

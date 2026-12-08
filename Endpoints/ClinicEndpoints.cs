@@ -169,12 +169,13 @@ public static class ClinicEndpoints
             if (item is null) return Results.NotFound();
             return Results.Ok(item);
         });
-        group.MapPost("/", async (AppointmentRequest request, ClinicStoredProcedures procedures, CancellationToken cancellationToken) =>
+        group.MapPost("/", async (AppointmentRequest request, ClinicStoredProcedures procedures, BookingWorkflow workflow, KlinikDbContext db, CancellationToken cancellationToken) =>
         {
             try
             {
                 var result = await procedures.SaveAppointmentAsync(request, cancellationToken);
-                return Results.Created($"/api/appointments/{result.Id}", result);
+                var appointment = await db.Appointments.AsNoTracking().SingleAsync(x => x.Id == result.Id, cancellationToken);
+                return Results.Created($"/api/appointments/{result.Id}", new { result.Id, result.Status, managementUrl = workflow.Link(appointment) });
             }
             catch (SqlException exception) when (exception.Number is >= 50000 and <= 59999)
             {

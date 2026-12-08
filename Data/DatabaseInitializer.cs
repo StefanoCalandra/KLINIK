@@ -49,7 +49,7 @@ public static class DatabaseInitializer
     {
         // Leggere e validare tutti i file prima di aprire la transazione SQL.
         var scripts = new List<(string Name, string Text, string Hash)>();
-        foreach (var name in new[] { "expansion.sql", "calendar-schema.sql", "admin-schema.sql", "stored-procedures.sql" })
+        foreach (var name in new[] { "expansion.sql", "calendar-schema.sql", "admin-schema.sql", "stored-procedures.sql", "workflow-schema.sql" })
         {
             var path = Path.Combine(AppContext.BaseDirectory, "database", name);
             var text = await File.ReadAllTextAsync(path);
@@ -79,7 +79,7 @@ public static class DatabaseInitializer
             // Ripara procedure eliminate manualmente anche a file invariati.
             var missingObjects = script.Name == "stored-procedures.sql" && await db.Database.SqlQueryRaw<int>("""
                 SELECT COUNT(*) AS [Value] FROM (VALUES
-                    (N'dbo.usp_ReferenceData_Get'), (N'dbo.usp_Doctor_Search'),
+                    (N'dbo.usp_ReferenceData_Get'), (N'dbo.usp_Clinic_GetNextSlot'), (N'dbo.usp_Doctor_Search'),
                     (N'dbo.usp_Doctor_GetSlots'), (N'dbo.usp_Doctor_GetNextSlot'),
                     (N'dbo.usp_Appointment_Save'), (N'dbo.usp_Appointment_Create'),
                     (N'dbo.usp_Appointment_GetRange'), (N'dbo.usp_Appointment_Cancel'),

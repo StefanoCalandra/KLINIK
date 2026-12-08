@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Gestisci la richiesta · Clinica Aurora</title>
+    <link rel="stylesheet" href="catalog.css?v=20261208" />
+    <script src="manage.js?v=20261208" defer></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="index.html">✦ Clinica <span>Aurora</span></a>
+      <nav aria-label="Navigazione">
+        <a href="medici.html">Medici</a
+        ><a href="prestazioni.html">Prestazioni</a><a href="sedi.html">Sedi</a
+        ><a href="admin.html">Area amministrazione</a>
+      </nav>
+    </header>
+    <main class="manage">
+      <p class="eyebrow">LA TUA RICHIESTA</p>
+      <h1>Gestisci la visita.</h1>
+      <p class="demo">
+        Collegamento personale: non condividerlo. I dati della clinica sono
+        dimostrativi.
+      </p>
+      <p id="manageStatus" class="status" role="status">
+        Verifica del collegamento…
+      </p>
+      <section id="manageContent" class="card" hidden>
+        <h2 id="manageCode"></h2>
+        <p id="manageDetails" class="management-details"></p>
+        <form id="manageForm">
+          <label
+            >Nuovo giorno<input
+              id="manageDate"
+              type="date"
+              required
+              max="2099-12-31" /></label
+          ><label
+            >Orario disponibile<select id="manageSlot" required>
+              <option value="">Scegli un giorno</option>
+            </select></label
+          >
+          <div class="actions">
+            <button id="reschedule" type="submit">Sposta la visita</button
+            ><button id="cancelBooking" class="secondary" type="button">
+              Annulla la richiesta
+            </button>
+          </div>
+        </form>
+      </section>
+    </main>
+  </body>
+</html>

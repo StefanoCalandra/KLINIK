@@ -177,6 +177,7 @@ function openDetails(id) {
   }));
   message('detailError', '');
   dialog.showModal();
+  loadHistory(id);
 }
 async function changeStatus(visit, status) {
   if (saving || status === visit.status) return;
@@ -226,6 +227,11 @@ function showLogin(text = '') {
   ++requestVersion;
   controller?.abort();
   visits.clear();
+  ++calendarVersion;
+  ++notificationVersion;
+  ++editVersion;
+  ++editSession;
+  editing = null;
   selected = null;
   $('visits').replaceChildren();
   $('detailFields').replaceChildren();
@@ -238,6 +244,12 @@ function showLogin(text = '') {
   if (dialog.open) dialog.close();
   if ($('credentialsDialog').open) $('credentialsDialog').close();
   $('credentialsForm').reset();
+  if ($('editDialog').open) $('editDialog').close();
+  $('editForm').reset();
+  $('bookingHistory').replaceChildren();
+  $('calendarGrid').replaceChildren();
+  $('notificationList').replaceChildren();
+  $('adminManagementLink').removeAttribute('href');
   $('adminMain').hidden = true;
   $('accountActions').hidden = true;
   $('loginMain').hidden = false;
@@ -263,6 +275,7 @@ async function initializeSession() {
     }
     await loadReferences();
     await loadVisits();
+    setupCalendar();
   } catch (error) {
     showLogin('Impossibile collegarsi alla clinica. Verifica che il backend sia avviato e riprova.');
     $('retryLogin').hidden = false;
@@ -301,19 +314,320 @@ $('openCredentials').addEventListener('click', () => {
 });
 $('closeCredentials').addEventListener('click', () => $('credentialsDialog').close());
 $('credentialsDialog').addEventListener('close', () => $('credentialsForm').reset());
-$('credentialsForm').addEventListener('submit', async event => {
+$('credentialsForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!$('credentialsForm').reportValidity()) return;
   if ($('newPassword').value !== $('confirmPassword').value) {
-    message('credentialsError', 'Le nuove password non coincidono.'); return;
+    message('credentialsError', 'Le nuove password non coincidono.');
+    return;
   }
   $('saveCredentials').disabled = true;
   try {
-    await api('/api/admin/credentials', { method: 'PUT', body: JSON.stringify(Object.fromEntries(new FormData($('credentialsForm')))) });
+    await api('/api/admin/credentials', {
+      method: 'PUT',
+      body: JSON.stringify(Object.fromEntries(new FormData($('credentialsForm')))),
+    });
     $('credentialsDialog').close();
     await initializeSession();
     message('notice', 'Credenziali aggiornate. Le altre sessioni sono state disconnesse.');
-  } catch (error) { message('credentialsError', error.message); }
-  finally { $('saveCredentials').disabled = false; }
+  } catch (error) {
+    message('credentialsError', error.message);
+  } finally {
+    $('saveCredentials').disabled = false;
+  }
 });
 initializeSession();
+
+let editing = null,
+  editVersion = 0,
+  editBusy = false,
+  calendarVersion = 0,
+  notificationVersion = 0,
+  editSession = 0;
+async function loadHistory(id) {
+  $('bookingHistory').textContent = 'Caricamento storico…';
+  $('adminManagementLink').hidden = true;
+  try {
+    const [history, link] = await Promise.all([
+      api(`/api/admin/appointments/${id}/history`),
+      api(`/api/admin/appointments/${id}/management-link`),
+    ]);
+    if (selected?.id !== id || !dialog.open) return;
+    $('bookingHistory').replaceChildren(
+      ...history.map((item) => {
+        const entry = element('div', null, 'history-item');
+        entry.append(
+          element('strong', `${item.action} · ${item.actor}`),
+          element('p', `${dayFormat.format(new Date(item.createdAt))} ${timeFormat.format(new Date(item.createdAt))}`),
+        );
+        const before = item.beforeJson ? JSON.parse(item.beforeJson) : {},
+          after = item.afterJson ? JSON.parse(item.afterJson) : {};
+        const fields = [
+          ['Status', 'Stato'],
+          ['AppointmentDate', 'Data/ora UTC'],
+          ['DoctorId', 'Id medico'],
+          ['MedicalServiceId', 'Id prestazione'],
+          ['DurationMinutes', 'Durata in minuti'],
+          ['PatientName', 'Paziente'],
+          ['Phone', 'Telefono'],
+          ['Email', 'Email'],
+          ['Notes', 'Note'],
+        ];
+        const changes = fields
+          .filter(([key]) => before[key] !== after[key])
+          .map(([key, title]) => `${title}: ${before[key] ?? '—'} → ${after[key] ?? '—'}`)
+          .join('\n');
+        entry.append(element('pre', changes));
+        return entry;
+      }),
+    );
+    if (!history.length)
+      $('bookingHistory').textContent = 'Nessuna operazione registrata prima dell’aggiornamento dello storico.';
+    $('adminManagementLink').href = link.managementUrl;
+    $('adminManagementLink').hidden = false;
+  } catch (error) {
+    if (selected?.id === id) $('bookingHistory').textContent = error.message;
+  }
+}
+$('editBooking').addEventListener('click', async () => {
+  if (!selected) return;
+  editing = { ...selected };
+  const session = ++editSession;
+  dialog.close();
+  $('editDialog').showModal();
+  message('editMessage', 'Caricamento…');
+  $('saveEdit').disabled = true;
+  try {
+    $('editPatientName').value = editing.patientName;
+    $('editPhone').value = editing.phone;
+    $('editEmail').value = editing.email || '';
+    $('editNotes').value = editing.notes || '';
+    const refs = await api('/api/reference-data');
+    if (session !== editSession || !$('editDialog').open) return;
+    $('editDoctor').replaceChildren(...refs.doctors.map((d) => new Option(`${d.fullName} · ${d.location}`, d.id)));
+    $('editDoctor').value = editing.doctorId;
+    $('editDate').min = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Rome',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+    $('editDate').value = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Rome',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date(editing.appointmentDate));
+    await editDoctorChanged(editing.medicalServiceId);
+  } catch (error) {
+    message('editMessage', error.message);
+  } finally {
+    if (session === editSession) $('saveEdit').disabled = false;
+  }
+});
+async function editDoctorChanged(preferred = null) {
+  const version = ++editVersion;
+  $('editSlot').replaceChildren(new Option('Caricamento…', ''));
+  try {
+    const services = await api(`/api/medical-services?active=true&doctorId=${$('editDoctor').value}`);
+    if (version !== editVersion) return;
+    $('editService').replaceChildren(
+      new Option('Visita standard', ''),
+      ...services.map((s) => new Option(`${s.name} (${s.durationMinutes} min)`, s.id)),
+    );
+    if (preferred) $('editService').value = preferred;
+    await editSlots();
+  } catch (error) {
+    message('editMessage', error.message);
+  }
+}
+async function editSlots() {
+  const version = ++editVersion;
+  message('editMessage', 'Caricamento orari…');
+  $('editSlot').replaceChildren(new Option('Caricamento…', ''));
+  try {
+    const query = new URLSearchParams({ date: $('editDate').value });
+    if ($('editService').value) query.set('medicalServiceId', $('editService').value);
+    const slots = await api(`/api/doctors/${$('editDoctor').value}/slots?${query}`);
+    if (version !== editVersion) return;
+    const same =
+      Number($('editDoctor').value) === editing.doctorId &&
+      Number($('editService').value || 0) === Number(editing.medicalServiceId || 0) &&
+      $('editDate').value ===
+        new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Europe/Rome',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+        }).format(new Date(editing.appointmentDate));
+    $('editSlot').replaceChildren(
+      new Option('Scegli un orario', ''),
+      ...slots.map((s) => new Option(timeFormat.format(new Date(s.startsAt)), s.startsAt)),
+    );
+    if (same) {
+      if (
+        ![...$('editSlot').options].some(
+          (o) => new Date(o.value).getTime() === new Date(editing.appointmentDate).getTime(),
+        )
+      )
+        $('editSlot').add(
+          new Option(`${timeFormat.format(new Date(editing.appointmentDate))} · attuale`, editing.appointmentDate),
+        );
+      $('editSlot').value = editing.appointmentDate;
+    }
+    message(
+      'editMessage',
+      slots.length || same
+        ? 'La disponibilità verrà ricontrollata al salvataggio.'
+        : 'Nessuno slot per questo giorno. Scegli un’altra data.',
+    );
+  } catch (error) {
+    if (version === editVersion) message('editMessage', error.message);
+  }
+}
+$('editDoctor').addEventListener('change', () => editDoctorChanged());
+$('editService').addEventListener('change', editSlots);
+$('editDate').addEventListener('change', editSlots);
+$('closeEdit').addEventListener('click', () => $('editDialog').close());
+$('editDialog').addEventListener('close', () => {
+  editVersion++;
+  editSession++;
+  $('editForm').reset();
+});
+$('editForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (editBusy || !$('editForm').reportValidity()) return;
+  editBusy = true;
+  $('saveEdit').disabled = true;
+  try {
+    await api(`/api/appointments/${editing.id}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        patientName: $('editPatientName').value,
+        phone: $('editPhone').value,
+        email: $('editEmail').value || null,
+        notes: $('editNotes').value || null,
+        doctorId: Number($('editDoctor').value),
+        medicalServiceId: $('editService').value ? Number($('editService').value) : null,
+        appointmentDate: $('editSlot').value,
+      }),
+    });
+    $('editDialog').close();
+    message('notice', 'Prenotazione aggiornata nel database.');
+    await loadVisits();
+  } catch (error) {
+    message('editMessage', error.message);
+  } finally {
+    editBusy = false;
+    $('saveEdit').disabled = false;
+  }
+});
+function setupCalendar() {
+  $('calendarDoctor').replaceChildren(...[...$('doctor').options].map((o) => new Option(o.text, o.value)));
+  if (!$('calendarFrom').value) {
+    const today = new Date(
+      new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Europe/Rome',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date()) + 'T12:00:00Z',
+    );
+    today.setUTCDate(today.getUTCDate() - ((today.getUTCDay() + 6) % 7));
+    $('calendarFrom').value = today.toISOString().slice(0, 10);
+  }
+}
+$('calendarForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const version = ++calendarVersion;
+  message('calendarMessage', 'Caricamento…');
+  try {
+    const query = new URLSearchParams({ from: $('calendarFrom').value });
+    if ($('calendarDoctor').value) query.set('doctorId', $('calendarDoctor').value);
+    const data = await api(`/api/admin/calendar?${query}`);
+    if (version !== calendarVersion) return;
+    const dayFormatIso = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Rome',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    const days = [];
+    for (let i = 0; i < 7; i++) {
+      const day = new Date($('calendarFrom').value + 'T12:00:00Z');
+      day.setUTCDate(day.getUTCDate() + i);
+      const iso = day.toISOString().slice(0, 10);
+      const column = element('div', null, 'calendar-day');
+      column.append(element('h3', dayFormat.format(day)));
+      for (const shift of data.schedules.filter((s) => s.dayOfWeek === day.getUTCDay()))
+        column.append(
+          element('p', `${shift.doctor}: ${shift.startTime.slice(0, 5)}–${shift.endTime.slice(0, 5)}`, 'shift'),
+        );
+      for (const absence of data.absences.filter(
+        (a) =>
+          dayFormatIso.format(new Date(a.startsAt)) <= iso &&
+          dayFormatIso.format(new Date(new Date(a.endsAt).getTime() - 1)) >= iso,
+      ))
+        column.append(element('p', `${absence.doctor} · Assenza`, 'absence'));
+      for (const visit of data.items.filter((v) => dayFormatIso.format(new Date(v.appointmentDate)) === iso)) {
+        const b = element(
+          'button',
+          `${timeFormat.format(new Date(visit.appointmentDate))} · ${visit.patientName}\n${visit.doctor} · ${visit.status}`,
+          `calendar-item ${visit.status === 'Annullata' ? 'cancelled' : ''}`,
+        );
+        b.type = 'button';
+        b.addEventListener('click', async () => {
+          try {
+            const result = await api(`/api/admin/appointments?search=${encodeURIComponent(code(visit.id))}`);
+            const item = result.items.find((x) => x.id === visit.id);
+            if (item) {
+              visits.set(item.id, item);
+              openDetails(item.id);
+            }
+          } catch (error) {
+            message('calendarMessage', error.message);
+          }
+        });
+        column.append(b);
+      }
+      days.push(column);
+    }
+    $('calendarGrid').replaceChildren(...days);
+    message(
+      'calendarMessage',
+      data.truncated
+        ? 'Mostrate le prime 1000 visite: seleziona un medico per restringere il calendario.'
+        : `${data.total} visite nella settimana.`,
+    );
+  } catch (error) {
+    if (version === calendarVersion) message('calendarMessage', error.message);
+  }
+});
+$('loadNotifications').addEventListener('click', async () => {
+  const version = ++notificationVersion;
+  try {
+    const items = await api('/api/admin/notifications');
+    if (version !== notificationVersion) return;
+    $('notificationList').replaceChildren(
+      ...items.map((item) => {
+        const d = element('details');
+        d.append(
+          element(
+            'summary',
+            `${item.kind} · AUR-${String(item.appointmentId).padStart(6, '0')} · ${item.state} · ${item.recipient}`,
+          ),
+          element('pre', item.preview || 'Anteprima in preparazione.'),
+        );
+        return d;
+      }),
+    );
+    message(
+      'notificationMessage',
+      items.length
+        ? `${items.length} anteprime. Modalità simulazione: nessun invio.`
+        : 'Nessuna notifica con email disponibile.',
+    );
+  } catch (error) {
+    message('notificationMessage', error.message);
+  }
+});

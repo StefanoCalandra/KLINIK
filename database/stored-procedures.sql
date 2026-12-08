@@ -284,7 +284,26 @@ BEGIN
 END;
 GO
 
--- Tre result set in un solo comando/collegamento, senza cache di dati modificabili.
+-- Prima disponibilità effettiva per la presentazione pubblica della clinica.
+CREATE OR ALTER PROCEDURE dbo.usp_Clinic_GetNextSlot
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @Date date=CONVERT(date,SYSUTCDATETIME() AT TIME ZONE 'UTC' AT TIME ZONE 'W. Europe Standard Time'),@Day int=0;
+    DECLARE @Next TABLE(StartsAt datetime2,EndsAt datetime2,DurationMinutes int,DoctorId int,Doctor nvarchar(120));
+    WHILE @Day<28
+    BEGIN
+        INSERT @Next SELECT TOP(1) s.StartsAt,s.EndsAt,s.DurationMinutes,d.Id,d.FullName
+        FROM dbo.Doctors d CROSS APPLY dbo.ufn_DoctorSlots(d.Id,@Date,NULL,NULL,NULL) s
+        WHERE d.IsAvailable=1 ORDER BY s.StartsAt,d.Id;
+        IF @@ROWCOUNT>0 BREAK;
+        SET @Day+=1;SET @Date=DATEADD(day,1,@Date);
+    END;
+    SELECT StartsAt,EndsAt,DurationMinutes,DoctorId,Doctor FROM @Next;
+END;
+GO
+
+-- Quattro result set in un solo comando/collegamento, senza cache di dati modificabili.
 CREATE OR ALTER PROCEDURE dbo.usp_ReferenceData_Get
 AS
 BEGIN
@@ -292,6 +311,7 @@ BEGIN
     SELECT Id,Name FROM dbo.Specialties ORDER BY Name,Id;
     SELECT Id,Name FROM dbo.Locations ORDER BY Name,Id;
     EXEC dbo.usp_Doctor_Search;
+    EXEC dbo.usp_Clinic_GetNextSlot;
 END;
 GO
 

@@ -32,3 +32,18 @@ IF @AppointmentId IS NOT NULL
            CASE WHEN EXISTS (SELECT 1 FROM dbo.Appointments WHERE Id=@AppointmentId)
                 THEN N'Presente: un annullamento conserva lo storico.'
                 ELSE N'Assente: id inesistente o record eliminato definitivamente.' END AS Esito;
+
+
+-- Storico successivo all'installazione di workflow-schema.sql, anche dopo DELETE.
+IF OBJECT_ID(N'dbo.AppointmentAudits',N'U') IS NOT NULL
+    SELECT TOP(100) AppointmentId,Action,Actor,CreatedAt AS OperazioneUtc,BeforeJson,AfterJson
+    FROM dbo.AppointmentAudits
+    WHERE @AppointmentId IS NULL OR AppointmentId=@AppointmentId
+    ORDER BY Id DESC;
+
+-- Stato simulato: nessuna email viene inviata.
+IF OBJECT_ID(N'dbo.BookingNotifications',N'U') IS NOT NULL
+    SELECT TOP(100) AppointmentId,Kind,State,CreatedAt AS CreazioneUtc
+    FROM dbo.BookingNotifications
+    WHERE @AppointmentId IS NULL OR AppointmentId=@AppointmentId
+    ORDER BY Id DESC;

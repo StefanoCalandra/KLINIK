@@ -32,7 +32,11 @@ public sealed class ClinicStoredProcedures(KlinikDbContext db) : IAsyncDisposabl
         await reader.NextResultAsync(cancellationToken);
         var locations = await ReadReferenceItemsAsync(reader, cancellationToken);
         await reader.NextResultAsync(cancellationToken);
-        return new ReferenceDataResult(specialties, locations, await ReadDoctorsAsync(reader, cancellationToken));
+        var doctors = await ReadDoctorsAsync(reader, cancellationToken);
+        ClinicAvailability? next = null;
+        if (await reader.NextResultAsync(cancellationToken) && await reader.ReadAsync(cancellationToken))
+            next = new ClinicAvailability(DateTime.SpecifyKind(reader.GetDateTime(0), DateTimeKind.Utc),DateTime.SpecifyKind(reader.GetDateTime(1), DateTimeKind.Utc),reader.GetInt32(2),reader.GetInt32(3),reader.GetString(4));
+        return new ReferenceDataResult(specialties, locations, doctors, next);
     }
 
     private static async Task<List<ReferenceItem>> ReadReferenceItemsAsync(DbDataReader reader, CancellationToken cancellationToken)
