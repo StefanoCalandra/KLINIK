@@ -133,7 +133,8 @@ function renderDoctors(items) {
     avatar.textContent = doctorInitials(doctor.fullName);
     const details = document.createElement('div');
     const name = document.createElement('h3');
-    name.textContent = doctor.fullName;
+    const profileLink=document.createElement('a');
+    profileLink.href=`medico.html?id=${doctor.id}`;profileLink.textContent=doctor.fullName;name.append(profileLink);
     const specialty = document.createElement('p');
     specialty.textContent = `${doctor.specialty} · ${doctor.location}`;
     details.append(name, specialty);
@@ -186,6 +187,9 @@ async function loadReferenceData(force = false) {
       }
       const specialty = specialtySelect.value, location = locationSelect.value;
       doctors = data.doctors;
+      const next = data.nextAvailability;
+      document.querySelector('#heroAvailability').textContent = next ? new Intl.DateTimeFormat('it-IT',{timeZone:'Europe/Rome',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(next.startsAt)) : 'Scegli medico e giorno';
+      document.querySelector('#heroDoctor').textContent = next ? next.doctor : 'Consulta il calendario';
       fillSelect(specialtySelect, data.specialties, 'Tutte le specialità');
       fillSelect(locationSelect, data.locations, 'Tutte le sedi');
       if ([...specialtySelect.options].some((x) => x.value === specialty)) specialtySelect.value = specialty;
@@ -209,7 +213,7 @@ async function loadReferenceData(force = false) {
   return referencePromise;
 }
 
-async function openBooking(filtered = false) {
+async function openBooking(filtered = false, preferredDoctorId = null) {
   const dateInput = document.querySelector('#date');
   refreshDateMinimum();
   if (filtered && !dateInput.reportValidity()) return;
@@ -220,7 +224,7 @@ async function openBooking(filtered = false) {
   clearSlots();
   if (!dialog.open) dialog.showModal();
   if (!await loadReferenceData() || session !== bookingSession || !dialog.open) return;
-  updateDoctorChoices();
+  updateDoctorChoices(preferredDoctorId ? String(preferredDoctorId) : doctorSelect.value);
   await doctorChanged();
 }
 
@@ -305,6 +309,7 @@ form.addEventListener('submit', async (event) => {
     };
 
     const result = await apiRequest('/api/appointments', { method: 'POST', body: JSON.stringify(payload) });
+    document.querySelector('#managementLink').href = result.managementUrl;
     document.querySelector('#bookingReference').textContent = `AUR-${String(result.id).padStart(6, '0')}`;
     const doctor = doctors.find((item) => item.id === payload.doctorId);
     document.querySelector('#bookingSummary').textContent = `${doctor?.fullName || 'Medico'} · ${doctor?.location || ''} · ${new Intl.DateTimeFormat('it-IT', { timeZone: 'Europe/Rome', dateStyle: 'full' }).format(new Date(payload.appointmentDate))} alle ${clinicTimeFormat.format(new Date(payload.appointmentDate))} (ora di Roma).`;
@@ -356,4 +361,12 @@ function refreshDateMinimum() {
   document.querySelector('#date').min = bookingDate.min;
 }
 refreshDateMinimum();
-loadReferenceData();
+loadReferenceData().then(async ready => {
+  const query = new URLSearchParams(location.search);
+  const doctorId = Number(query.get('doctorId'));
+  if (ready && doctorId>0) {
+    await openBooking(false,doctorId);
+    const serviceId=query.get('serviceId');
+    if(serviceId && [...serviceSelect.options].some(x=>x.value===serviceId)) { serviceSelect.value=serviceId;await loadSlots(); }
+  }
+});

@@ -5,6 +5,7 @@ namespace ClinicaAurora.Models;
 public sealed class Appointment
 {
     public int Id { get; set; }
+    public Guid ManagementStamp { get; set; } = Guid.NewGuid();
 
     [Required, MaxLength(120)]
     public string PatientName { get; set; } = string.Empty;

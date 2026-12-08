@@ -21,6 +21,8 @@ builder.Services.AddResponseCompression(options => options.EnableForHttps = true
 builder.Services.AddDbContextPool<KlinikDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("KlinikDatabase")));
 builder.Services.AddScoped<ClinicStoredProcedures>();
+builder.Services.AddScoped<BookingWorkflow>();
+builder.Services.AddHostedService<NotificationPreviewWorker>();
 
 builder.Services.AddAuthentication(AdminSecurity.Scheme).AddCookie(AdminSecurity.Scheme, options =>
 {
@@ -88,12 +90,14 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 app.Use(AdminSecurity.GuardAsync);
+app.Use(AppointmentAuditScope.InvokeAsync);
 
 // Espone le operazioni CRUD per specialità, sedi, medici, appuntamenti e
 // prodotti. I dati vengono letti e modificati direttamente su SQL Server.
 app.MapClinicEndpoints();
 app.MapAdminEndpoints();
 app.MapAdminAuth();
+app.MapExperience();
 
 // Un indirizzo API sconosciuto non deve restituire HTML con stato 200.
 app.MapFallback("/api/{**path}", () => Results.NotFound());

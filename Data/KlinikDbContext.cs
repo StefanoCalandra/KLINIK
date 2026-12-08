@@ -18,8 +18,24 @@ public sealed class KlinikDbContext(DbContextOptions<KlinikDbContext> options) :
 
     public DbSet<AdminAccount> AdminAccounts => Set<AdminAccount>();
 
+    public DbSet<AppointmentAudit> AppointmentAudits => Set<AppointmentAudit>();
+    public DbSet<BookingNotification> BookingNotifications => Set<BookingNotification>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<Appointment>().ToTable(tb => tb.UseSqlOutputClause(false));
+        modelBuilder.Entity<Appointment>().Property(x => x.ManagementStamp).HasDefaultValueSql("NEWID()");
+        modelBuilder.Entity<AppointmentAudit>().Property(x => x.Action).HasMaxLength(40);
+        modelBuilder.Entity<AppointmentAudit>().Property(x => x.Actor).HasMaxLength(80);
+        modelBuilder.Entity<BookingNotification>().Property(x => x.Kind).HasMaxLength(40);
+        modelBuilder.Entity<BookingNotification>().Property(x => x.Recipient).HasMaxLength(150);
+        modelBuilder.Entity<BookingNotification>().Property(x => x.State).HasMaxLength(30).HasDefaultValue("Da preparare");
+        modelBuilder.Entity<AppointmentAudit>().Property(x => x.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()").HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+        modelBuilder.Entity<BookingNotification>().Property(x => x.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()").HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+        modelBuilder.Entity<BookingNotification>().Property(x => x.AppointmentDate).HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+        modelBuilder.Entity<BookingNotification>().HasIndex(x => new { x.State, x.Id });
+        modelBuilder.Entity<AppointmentAudit>().HasIndex(x => new { x.AppointmentId, x.CreatedAt }).IsDescending(false, true);
+        modelBuilder.Entity<BookingNotification>().HasIndex(x => new { x.AppointmentId, x.AppointmentDate, x.Kind }).IsUnique().HasDatabaseName("UX_BookingNotifications_Reminder").HasFilter("[Kind] = N'Promemoria'");
         modelBuilder.Entity<AdminAccount>().Property(x => x.Id).ValueGeneratedNever();
         modelBuilder.Entity<Appointment>().Property(x => x.DurationMinutes).HasDefaultValue(30);
         modelBuilder.Entity<Appointment>().HasOne(x => x.MedicalService).WithMany()

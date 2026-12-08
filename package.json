@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.mjs",
     "start:open": "node server.mjs --open",
-    "check": "node --check wwwroot/script.js && node --check wwwroot/admin.js && node --check server.mjs",
+    "check": "node --check wwwroot/script.js && node --check wwwroot/admin.js && node --check wwwroot/catalog.js && node --check wwwroot/manage.js && node --check server.mjs",
     "test": "node --test tests/*.test.mjs",
     "test:api": "python3 tests/api_smoke.py",
     "test:browser": "node tests/browser-smoke.mjs",
@@ -15,7 +15,8 @@
     "test:auth": "python3 tests/auth_smoke.py",
     "test:login": "node tests/login-browser.mjs",
     "test:visibility": "node tests/admin-visibility.mjs",
-    "test:actions": "node tests/admin-actions.mjs"
+    "test:actions": "node tests/admin-actions.mjs",
+    "test:experience": "node tests/experience-browser.mjs"
   },
   "engines": {
     "node": ">=18"

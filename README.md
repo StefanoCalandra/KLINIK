@@ -770,9 +770,9 @@ cancellazione definitiva tramite le API. Ricarica l'agenda per controllare che
 rifletta anche le modifiche eseguite dal backend. Rimuove i record di prova alla fine.
 Il test usa le credenziali amministrative come gli altri test browser.
 
-Nel pannello attuale sono disponibili conferma, cambio stato e annullamento.
-Modifica dei dati/data e cancellazione definitiva sono disponibili nel backend
-(`PUT` e `DELETE /api/appointments/{id}`), senza un pulsante dedicato nella pagina.
+Nel pannello sono disponibili conferma, cambio stato, annullamento e, dal
+dettaglio, **Modifica prenotazione** per contatti, medico, prestazione, data e
+orario. La cancellazione definitiva rimane nel backend (`DELETE /api/appointments/{id}`).
 Il pulsante **Annulla** imposta `Annullata`: non elimina fisicamente il record.
 Una visita completata non può essere annullata con quel comando.
 
@@ -790,3 +790,57 @@ JSON dei valori attesi, ed esce con codice diverso da zero se la lettura SQL non
 corrisponde. L'interprete può essere impostato con `KLINIK_SQL_ASSERTOR_PYTHON`.
 Le credenziali SQL vanno configurate nell'ambiente del verificatore, non nei log
 né negli argomenti di avvio. Senza hook il test esegue letture indipendenti delle API.
+
+
+### Cataloghi dimostrativi e gestione della richiesta
+
+Le pagine `medici.html`, `medico.html?id=…`, `prestazioni.html` e `sedi.html`
+leggono i dati dal database. Non contengono fotografie: usano iniziali e simboli.
+I profili e le biografie sono esplicitamente dichiarati inventati, come sedi e
+prezzi dimostrativi. Le schede riportano durata e costo delle prestazioni; dal
+profilo si apre il modulo con medico e prestazione preselezionati. La home
+mostra la prima disponibilità effettiva entro 28 giorni invece di un orario fisso.
+
+Il dettaglio nell'admin mostra lo storico delle operazioni successive a questo
+aggiornamento: autore, data UTC di registrazione e valori prima/dopo. Un trigger
+SQL registra anche modifiche ed eliminazioni eseguite da SSMS o Object Explorer
+(con autore `SQL / manutenzione`). Le API distinguono amministratore, richiesta
+online e paziente con collegamento. Lo storico sopravvive alla cancellazione
+fisica; non ricostruisce operazioni precedenti e non è un registro antimanomissione.
+Il calendario settimanale visualizza visite, turni e assenze, filtrabili per medico.
+Mostra al massimo 1000 visite per settimana e segnala quando restringere il filtro.
+
+Dopo una prenotazione compare un **collegamento personale** a `gestisci.html`:
+consente di consultare, spostare o annullare quella richiesta, senza account.
+Il token cifrato scade dopo 30 giorni, resta nel frammento URL e viene trasmesso
+alle API nell'intestazione `X-Booking-Token`. Chi lo possiede può gestire la visita:
+non va condiviso. Un cambio ai recapiti del paziente revoca i link precedenti.
+La segreteria può generare un nuovo link dal dettaglio. Le chiavi private in
+`App_Data/DataProtectionKeys` devono essere conservate anche per questi link.
+Il database ricontrolla disponibilità, conflitti, stato e token sotto lock;
+una visita spostata dal paziente torna `In attesa`. Visite passate, completate,
+assenti o annullate non si possono modificare dal collegamento.
+
+**Email: esclusivamente modalità di prova, senza invii.** Non è configurato alcun
+client SMTP. Richieste, conferme, modifiche e annullamenti con email producono
+anteprime in `BookingNotifications`. Un servizio ogni minuto prepara le anteprime
+e un promemoria per visite confermate entro le successive 24 ore; un indice univoco
+impedisce duplicati per la stessa visita/data. Nell'admin **Aggiorna anteprime**
+mostra le ultime 100 notifiche e ne prepara le eventuali anteprime ancora in coda.
+Il servizio lavora solo mentre il backend è avviato. Gli indirizzi non vengono
+contattati; i link nelle anteprime sono relativi alla stessa installazione.
+
+L'avvio applica automaticamente anche `database/workflow-schema.sql`, senza
+cancellare le prenotazioni esistenti. Per aggiornamenti manuali applicarlo dopo
+`stored-procedures.sql`. Le nuove tabelle contengono dati riservati: sono visibili
+solo attraverso API amministrative autenticate e non sono pubblicate in `wwwroot`.
+Lo storico e le anteprime vengono conservati anche dopo la rimozione della visita.
+
+`npm run test:experience` usa un database di sviluppo per verificare modifica da
+interfaccia, calendario, storico, token alterati/revocati, spostamento/annullamento,
+conflitti, promemoria simulati e cataloghi responsive senza foto. Rimuove i propri
+record clinici; storico e anteprime restano nel database di prova per progetto.
+
+`tests/workflow.sql` verifica direttamente da SQL lo storico, la revoca dei link
+al cambio recapiti, l’assenza di eventi duplicati per aggiornamenti invariati e
+la conservazione delle operazioni dopo un DELETE. Usa una transazione con rollback.
